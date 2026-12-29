@@ -1,0 +1,11 @@
+# PadelCourt — Development & Testing Backend Dependencies (Phase 0 Baseline)
+#
+# Install with: pip install -r requirements-dev.txt
+# Exact versions will be verified and pinned once pip/venv and PostgreSQL
+# are available in Phase 2.
+
+-r requirements.txt
+
+pytest
+httpx
+ruff

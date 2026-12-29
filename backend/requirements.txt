@@ -1,0 +1,20 @@
+# PadelCourt — Production Backend Dependencies (Phase 0 Baseline)
+#
+# NOTE: Versions are NOT yet locked because pip and PostgreSQL are not yet
+# installed in this Phase 0 environment. Before Phase 2 begins, install into
+# an isolated virtual environment on the target Python version, verify wheel
+# compatibility (especially on Python 3.14+), and pin exact tested versions
+# (e.g., via `pip freeze`).
+
+fastapi
+uvicorn[standard]
+sqlalchemy>=2.0,<3.0
+alembic
+psycopg[binary]>=3.2
+pydantic>=2.0,<3.0
+pydantic-settings
+email-validator
+pyjwt
+bcrypt
+slowapi
+tzdata
