@@ -1,18 +1,37 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import StatusBadge from '../../components/common/StatusBadge.vue'
 import PriceText from '../../components/common/PriceText.vue'
-import DemoNoticeBanner from '../../components/common/DemoNoticeBanner.vue'
+import LoadingState from '../../components/common/LoadingState.vue'
+import ErrorBanner from '../../components/common/ErrorBanner.vue'
 import EmptyState from '../../components/common/EmptyState.vue'
 import { formatWibDate, formatWibTimeRange } from '../../utils/format'
-import { DEMO_SAMPLE_BOOKINGS } from '../../data/demoFixtures'
+import { listMyBookings } from '../../services/bookingService'
 
 const statusFilter = ref('')
+const bookings = ref([])
+const isLoading = ref(true)
+const errorMessage = ref('')
 
-const filteredBookings = computed(() => {
-  if (!statusFilter.value) return DEMO_SAMPLE_BOOKINGS
-  return DEMO_SAMPLE_BOOKINGS.filter((item) => item.status === statusFilter.value)
-})
+async function loadBookings() {
+  isLoading.value = true
+  errorMessage.value = ''
+  try {
+    const res = await listMyBookings({
+      status: statusFilter.value || undefined,
+      page: 1,
+      page_size: 20,
+    })
+    bookings.value = Array.isArray(res?.items) ? res.items : []
+  } catch (err) {
+    errorMessage.value = err?.message || 'Gagal memuat daftar booking Anda.'
+  } finally {
+    isLoading.value = false
+  }
+}
+
+watch(statusFilter, loadBookings)
+onMounted(loadBookings)
 </script>
 
 <template>
@@ -21,8 +40,6 @@ const filteredBookings = computed(() => {
       <h1 class="display-heading page-title">Booking Saya</h1>
       <p class="muted-text">Pantau status pengajuan booking, rincian tarif, dan status pembayaran simulasi.</p>
     </header>
-
-    <DemoNoticeBanner />
 
     <div class="surface-card filter-row">
       <div class="field filter-field">
@@ -38,8 +55,10 @@ const filteredBookings = computed(() => {
       </div>
     </div>
 
+    <LoadingState v-if="isLoading" label="Memuat booking Anda..." />
+    <ErrorBanner v-else-if="errorMessage" :message="errorMessage" />
     <EmptyState
-      v-if="filteredBookings.length === 0"
+      v-else-if="bookings.length === 0"
       title="Tidak ada booking pada status ini"
       description="Ubah filter status atau jelajahi venue padel untuk membuat pengajuan baru."
     >
@@ -49,12 +68,12 @@ const filteredBookings = computed(() => {
     </EmptyState>
 
     <div v-else class="booking-list">
-      <article v-for="booking in filteredBookings" :key="booking.id" class="surface-card booking-item">
+      <article v-for="booking in bookings" :key="booking.id" class="surface-card booking-item">
         <header class="item-head">
           <div>
             <p class="booking-code">{{ booking.booking_code }}</p>
-            <h2 class="booking-venue">{{ booking.venue_name }}</h2>
-            <p class="muted-text booking-sub">{{ booking.court_name }}</p>
+            <h2 class="booking-venue">Booking Lapangan #{{ booking.court_id }}</h2>
+            <p class="muted-text booking-sub">{{ booking.duration_hours }} jam</p>
           </div>
           <div class="badge-group">
             <StatusBadge type="booking" :status="booking.status" />

@@ -1,30 +1,54 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import VenueCard from '../../components/venue/VenueCard.vue'
-import DemoNoticeBanner from '../../components/common/DemoNoticeBanner.vue'
+import LoadingState from '../../components/common/LoadingState.vue'
+import ErrorBanner from '../../components/common/ErrorBanner.vue'
 import EmptyState from '../../components/common/EmptyState.vue'
-import { DEMO_VENUES } from '../../data/demoFixtures'
+import { listVenues } from '../../services/venueService'
 
 const searchQuery = ref('')
 const sortBy = ref('name_asc')
+const rawVenues = ref([])
+const isLoading = ref(true)
+const errorMessage = ref('')
 
-const filteredVenues = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
-  const matches = DEMO_VENUES.filter((venue) => {
-    if (!q) return true
-    return (
-      venue.name.toLowerCase().includes(q) ||
-      venue.area.toLowerCase().includes(q) ||
-      venue.address.toLowerCase().includes(q)
-    )
-  })
+let searchTimer = null
 
-  return [...matches].sort((a, b) => {
-    if (sortBy.value === 'price_asc') return a.starting_rate - b.starting_rate
-    if (sortBy.value === 'price_desc') return b.starting_rate - a.starting_rate
-    return a.name.localeCompare(b.name, 'id')
+const venues = computed(() => {
+  return [...rawVenues.value].sort((a, b) => {
+    if (sortBy.value === 'price_asc') {
+      return Number(a.starting_rate || 0) - Number(b.starting_rate || 0)
+    }
+    if (sortBy.value === 'price_desc') {
+      return Number(b.starting_rate || 0) - Number(a.starting_rate || 0)
+    }
+    return String(a.name || '').localeCompare(String(b.name || ''), 'id')
   })
 })
+
+async function loadVenues() {
+  isLoading.value = true
+  errorMessage.value = ''
+  try {
+    const res = await listVenues({
+      search: searchQuery.value.trim() || undefined,
+      limit: 20,
+      offset: 0,
+    })
+    rawVenues.value = Array.isArray(res) ? res : []
+  } catch (err) {
+    errorMessage.value = err?.message || 'Gagal memuat daftar venue.'
+  } finally {
+    isLoading.value = false
+  }
+}
+
+watch(searchQuery, () => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(loadVenues, 250)
+})
+
+onMounted(loadVenues)
 </script>
 
 <template>
@@ -36,9 +60,7 @@ const filteredVenues = computed(() => {
       </p>
     </header>
 
-    <DemoNoticeBanner />
-
-    <form class="surface-card filter-bar" @submit.prevent>
+    <form class="surface-card filter-bar" @submit.prevent="loadVenues">
       <div class="field">
         <label for="venue-search">Cari Venue atau Area</label>
         <input
@@ -59,10 +81,12 @@ const filteredVenues = computed(() => {
       </div>
     </form>
 
+    <LoadingState v-if="isLoading" label="Memuat daftar venue..." />
+    <ErrorBanner v-else-if="errorMessage" :message="errorMessage" />
     <EmptyState
-      v-if="filteredVenues.length === 0"
+      v-else-if="venues.length === 0"
       title="Venue tidak ditemukan"
-      description="Tidak ada data contoh venue yang cocok dengan kata kunci pencarian Anda."
+      description="Tidak ada venue aktif yang cocok dengan kata kunci pencarian Anda."
     >
       <template #action>
         <button class="btn btn-secondary" type="button" @click="searchQuery = ''">
@@ -72,7 +96,7 @@ const filteredVenues = computed(() => {
     </EmptyState>
 
     <div v-else class="venue-grid">
-      <VenueCard v-for="venue in filteredVenues" :key="venue.id" :venue="venue" />
+      <VenueCard v-for="venue in venues" :key="venue.id" :venue="venue" />
     </div>
   </div>
 </template>

@@ -1,15 +1,47 @@
 <script setup>
-import { computed } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import CourtCard from '../../components/venue/CourtCard.vue'
-import DemoNoticeBanner from '../../components/common/DemoNoticeBanner.vue'
+import LoadingState from '../../components/common/LoadingState.vue'
+import ErrorBanner from '../../components/common/ErrorBanner.vue'
 import EmptyState from '../../components/common/EmptyState.vue'
-import { getDemoCourtsByVenue, getDemoVenueById } from '../../data/demoFixtures'
+import { getVenueDetail, listVenueCourts } from '../../services/venueService'
 
 const route = useRoute()
 
-const venue = computed(() => getDemoVenueById(route.params.venueId))
-const courts = computed(() => (venue.value ? getDemoCourtsByVenue(venue.value.id, true) : []))
+const venue = ref(null)
+const courts = ref([])
+const isLoading = ref(true)
+const errorMessage = ref('')
+const notFound = ref(false)
+
+async function loadVenue() {
+  isLoading.value = true
+  errorMessage.value = ''
+  notFound.value = false
+  try {
+    const venueId = Number(route.params.venueId)
+    const [venueData, courtData] = await Promise.all([
+      getVenueDetail(venueId),
+      listVenueCourts(venueId),
+    ])
+    venue.value = venueData
+    courts.value = Array.isArray(courtData) ? courtData : courtData?.items || []
+  } catch (err) {
+    if (err?.status === 404) {
+      notFound.value = true
+      venue.value = null
+      courts.value = []
+    } else {
+      errorMessage.value = err?.message || 'Gagal memuat detail venue.'
+    }
+  } finally {
+    isLoading.value = false
+  }
+}
+
+watch(() => route.params.venueId, loadVenue)
+onMounted(loadVenue)
 </script>
 
 <template>
@@ -18,12 +50,12 @@ const courts = computed(() => (venue.value ? getDemoCourtsByVenue(venue.value.id
       <RouterLink to="/venues">&larr; Kembali ke Daftar Venue</RouterLink>
     </nav>
 
-    <DemoNoticeBanner />
-
+    <LoadingState v-if="isLoading" label="Memuat detail venue..." />
+    <ErrorBanner v-else-if="errorMessage" :message="errorMessage" />
     <EmptyState
-      v-if="!venue"
+      v-else-if="notFound || !venue"
       title="Venue tidak ditemukan"
-      description="Venue contoh yang diminta tidak tersedia atau sudah tidak aktif."
+      description="Venue yang diminta tidak tersedia atau sudah tidak aktif."
     >
       <template #action>
         <RouterLink class="btn btn-primary" to="/venues">Lihat Venue Lainnya</RouterLink>

@@ -1,7 +1,29 @@
 <script setup>
+import { onMounted, ref } from 'vue'
 import VenueCard from '../../components/venue/VenueCard.vue'
-import DemoNoticeBanner from '../../components/common/DemoNoticeBanner.vue'
-import { DEMO_VENUES } from '../../data/demoFixtures'
+import LoadingState from '../../components/common/LoadingState.vue'
+import ErrorBanner from '../../components/common/ErrorBanner.vue'
+import EmptyState from '../../components/common/EmptyState.vue'
+import { listVenues } from '../../services/venueService'
+
+const venues = ref([])
+const isLoading = ref(true)
+const errorMessage = ref('')
+
+async function loadFeaturedVenues() {
+  isLoading.value = true
+  errorMessage.value = ''
+  try {
+    const res = await listVenues({ limit: 6, offset: 0 })
+    venues.value = Array.isArray(res) ? res : []
+  } catch (err) {
+    errorMessage.value = err?.message || 'Gagal memuat daftar venue padel.'
+  } finally {
+    isLoading.value = false
+  }
+}
+
+onMounted(loadFeaturedVenues)
 </script>
 
 <template>
@@ -35,14 +57,19 @@ import { DEMO_VENUES } from '../../data/demoFixtures'
 
     <section class="featured-section" aria-labelledby="featured-heading">
       <header class="section-head">
-        <h2 id="featured-heading" class="display-heading section-title">Contoh Venue Padel</h2>
+        <h2 id="featured-heading" class="display-heading section-title">Venue Padel Aktif</h2>
         <RouterLink class="text-link" to="/venues">Lihat Semua &rarr;</RouterLink>
       </header>
 
-      <DemoNoticeBanner />
-
-      <div class="venue-grid">
-        <VenueCard v-for="venue in DEMO_VENUES" :key="venue.id" :venue="venue" />
+      <LoadingState v-if="isLoading" label="Memuat venue padel..." />
+      <ErrorBanner v-else-if="errorMessage" :message="errorMessage" />
+      <EmptyState
+        v-else-if="venues.length === 0"
+        title="Belum ada venue aktif"
+        description="Saat ini belum ada venue padel aktif yang tersedia untuk dipesan."
+      />
+      <div v-else class="venue-grid">
+        <VenueCard v-for="venue in venues" :key="venue.id" :venue="venue" />
       </div>
     </section>
 

@@ -1,32 +1,63 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import StatusBadge from '../../components/common/StatusBadge.vue'
 import PriceText from '../../components/common/PriceText.vue'
-import DemoNoticeBanner from '../../components/common/DemoNoticeBanner.vue'
+import LoadingState from '../../components/common/LoadingState.vue'
+import ErrorBanner from '../../components/common/ErrorBanner.vue'
 import EmptyState from '../../components/common/EmptyState.vue'
 import ConfirmDialog from '../../components/common/ConfirmDialog.vue'
 import { formatWibDate, formatWibTimeRange } from '../../utils/format'
-import { DEMO_SAMPLE_BOOKINGS } from '../../data/demoFixtures'
+import { useAuthStore } from '../../stores/auth'
+import { cancelBooking, getBookingDetail } from '../../services/bookingService'
 
 const route = useRoute()
+const authStore = useAuthStore()
 
-const sourceBooking = computed(() =>
-  DEMO_SAMPLE_BOOKINGS.find((item) => item.id === Number(route.params.bookingId)) || null,
-)
-const localStatus = ref(null)
-const localNote = ref(null)
+const booking = ref(null)
+const isLoading = ref(true)
+const isCancelling = ref(false)
+const notFound = ref(false)
+const errorMessage = ref('')
 const cancelDialogOpen = ref(false)
 const notice = ref('')
 
-const currentStatus = computed(() => localStatus.value || sourceBooking.value?.status || 'pending')
-
-function confirmCancel(note) {
-  localStatus.value = 'cancelled'
-  localNote.value = note
-  cancelDialogOpen.value = false
-  notice.value = 'Pratinjau lokal: status diubah sementara menjadi Dibatalkan (tidak tersimpan ke database).'
+async function loadBooking() {
+  isLoading.value = true
+  errorMessage.value = ''
+  notFound.value = false
+  try {
+    booking.value = await getBookingDetail(Number(route.params.bookingId))
+  } catch (err) {
+    if (err?.status === 404) {
+      notFound.value = true
+      booking.value = null
+    } else {
+      errorMessage.value = err?.message || 'Gagal memuat detail booking.'
+    }
+  } finally {
+    isLoading.value = false
+  }
 }
+
+async function confirmCancel(note) {
+  if (!booking.value) return
+  cancelDialogOpen.value = false
+  isCancelling.value = true
+  errorMessage.value = ''
+  notice.value = ''
+  try {
+    booking.value = await cancelBooking(booking.value.id, note || null)
+    notice.value = 'Booking berhasil dibatalkan.'
+  } catch (err) {
+    errorMessage.value = err?.message || 'Gagal membatalkan booking.'
+  } finally {
+    isCancelling.value = false
+  }
+}
+
+watch(() => route.params.bookingId, loadBooking)
+onMounted(loadBooking)
 </script>
 
 <template>
@@ -35,12 +66,12 @@ function confirmCancel(note) {
       <RouterLink to="/bookings">&larr; Kembali ke Booking Saya</RouterLink>
     </nav>
 
-    <DemoNoticeBanner />
-
+    <LoadingState v-if="isLoading" label="Memuat detail booking..." />
+    <ErrorBanner v-else-if="errorMessage && !booking" :message="errorMessage" />
     <EmptyState
-      v-if="!sourceBooking"
+      v-else-if="notFound || !booking"
       title="Booking tidak ditemukan"
-      description="Data contoh booking dengan ID tersebut tidak tersedia."
+      description="Booking dengan ID tersebut tidak tersedia."
     >
       <template #action>
         <RouterLink class="btn btn-primary" to="/bookings">Kembali ke Daftar Booking</RouterLink>
@@ -51,46 +82,52 @@ function confirmCancel(note) {
       <header class="detail-header">
         <div>
           <p class="muted-text code-label">Kode Booking</p>
-          <h1 class="display-heading page-title">{{ sourceBooking.booking_code }}</h1>
+          <h1 class="display-heading page-title">{{ booking.booking_code }}</h1>
         </div>
         <div class="badge-group">
-          <StatusBadge type="booking" :status="currentStatus" />
-          <StatusBadge v-if="sourceBooking.payment" type="payment" :status="sourceBooking.payment.status" />
+          <StatusBadge type="booking" :status="booking.status" />
+          <StatusBadge v-if="booking.payment" type="payment" :status="booking.payment.status" />
         </div>
       </header>
 
+      <ErrorBanner v-if="errorMessage" :message="errorMessage" />
       <p v-if="notice" class="info-banner" role="status">{{ notice }}</p>
 
       <div class="detail-grid">
         <section class="surface-card info-card">
           <h2 class="card-heading">Detail Jadwal &amp; Snapshot Harga</h2>
           <dl class="kv-grid">
-            <div><dt class="muted-text">Venue</dt><dd>{{ sourceBooking.venue_name }}</dd></div>
-            <div><dt class="muted-text">Lapangan</dt><dd>{{ sourceBooking.court_name }}</dd></div>
-            <div><dt class="muted-text">Tanggal</dt><dd>{{ formatWibDate(sourceBooking.start_at) }}</dd></div>
-            <div><dt class="muted-text">Waktu</dt><dd>{{ formatWibTimeRange(sourceBooking.start_at, sourceBooking.end_at) }} ({{ sourceBooking.duration_hours }} jam)</dd></div>
-            <div><dt class="muted-text">Tarif / Jam</dt><dd><PriceText :amount="sourceBooking.hourly_rate_snapshot" /></dd></div>
-            <div><dt class="muted-text">Total Tagihan</dt><dd><PriceText :amount="sourceBooking.total_price" /></dd></div>
-            <div v-if="localNote || sourceBooking.cancellation_note">
+            <div><dt class="muted-text">ID Lapangan</dt><dd>#{{ booking.court_id }}</dd></div>
+            <div><dt class="muted-text">Durasi</dt><dd>{{ booking.duration_hours }} jam</dd></div>
+            <div><dt class="muted-text">Tanggal</dt><dd>{{ formatWibDate(booking.start_at) }}</dd></div>
+            <div><dt class="muted-text">Waktu</dt><dd>{{ formatWibTimeRange(booking.start_at, booking.end_at) }}</dd></div>
+            <div><dt class="muted-text">Tarif / Jam</dt><dd><PriceText :amount="booking.hourly_rate_snapshot" /></dd></div>
+            <div><dt class="muted-text">Total Tagihan</dt><dd><PriceText :amount="booking.total_price" /></dd></div>
+            <div v-if="booking.cancellation_note">
               <dt class="muted-text">Catatan Pembatalan</dt>
-              <dd>{{ localNote || sourceBooking.cancellation_note }}</dd>
+              <dd>{{ booking.cancellation_note }}</dd>
             </div>
           </dl>
 
-          <div v-if="currentStatus === 'pending'" class="action-row">
-            <button class="btn btn-secondary" type="button" @click="cancelDialogOpen = true">
-              Batalkan Booking
+          <div v-if="authStore.isCustomer && booking.status === 'pending'" class="action-row">
+            <button
+              class="btn btn-secondary"
+              type="button"
+              :disabled="isCancelling"
+              @click="cancelDialogOpen = true"
+            >
+              {{ isCancelling ? 'Membatalkan...' : 'Batalkan Booking' }}
             </button>
           </div>
         </section>
 
-        <section v-if="sourceBooking.payment" class="surface-card info-card">
+        <section v-if="booking.payment" class="surface-card info-card">
           <h2 class="card-heading">Ringkasan Pembayaran Simulasi</h2>
           <dl class="kv-grid">
-            <div><dt class="muted-text">Total</dt><dd><PriceText :amount="sourceBooking.payment.total_amount" /></dd></div>
-            <div><dt class="muted-text">Minimal DP (30%)</dt><dd><PriceText :amount="sourceBooking.payment.deposit_amount" /></dd></div>
-            <div><dt class="muted-text">Jumlah Tercatat</dt><dd><PriceText :amount="sourceBooking.payment.amount_paid" /></dd></div>
-            <div><dt class="muted-text">Status</dt><dd><StatusBadge type="payment" :status="sourceBooking.payment.status" /></dd></div>
+            <div><dt class="muted-text">Total</dt><dd><PriceText :amount="booking.payment.total_amount" /></dd></div>
+            <div><dt class="muted-text">Minimal DP</dt><dd><PriceText :amount="booking.payment.deposit_amount" /></dd></div>
+            <div><dt class="muted-text">Jumlah Tercatat</dt><dd><PriceText :amount="booking.payment.amount_paid" /></dd></div>
+            <div><dt class="muted-text">Status</dt><dd><StatusBadge type="payment" :status="booking.payment.status" /></dd></div>
           </dl>
           <p class="muted-text sim-note">
             Pembayaran dicatat manual oleh pengelola venue tanpa payment gateway. Tidak ada refund otomatis pada v1.
