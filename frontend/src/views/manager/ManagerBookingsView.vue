@@ -1,56 +1,121 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import BookingTable from '../../components/manager/BookingTable.vue'
 import PaymentPanel from '../../components/manager/PaymentPanel.vue'
 import StatusBadge from '../../components/common/StatusBadge.vue'
-import DemoNoticeBanner from '../../components/common/DemoNoticeBanner.vue'
+import LoadingState from '../../components/common/LoadingState.vue'
+import ErrorBanner from '../../components/common/ErrorBanner.vue'
 import EmptyState from '../../components/common/EmptyState.vue'
 import ConfirmDialog from '../../components/common/ConfirmDialog.vue'
-import { derivePaymentStatus } from '../../utils/bookingRules'
-import { DEMO_SAMPLE_BOOKINGS } from '../../data/demoFixtures'
+import {
+  listManagerBookings,
+  updateManagerBookingPayment,
+  updateManagerBookingStatus,
+} from '../../services/managerService'
 
-const rows = ref(DEMO_SAMPLE_BOOKINGS.map((b) => ({ ...b, payment: { ...b.payment } })))
+const rows = ref([])
+const total = ref(0)
 const statusFilter = ref('')
 const searchQuery = ref('')
-const selectedId = ref(rows.value[0]?.id ?? null)
+const selectedId = ref(null)
+const isLoading = ref(true)
+const isMutating = ref(false)
+const errorMessage = ref('')
 const notice = ref('')
-const dialogState = ref({ open: false, targetStatus: null, title: '', message: '', destructive: false, showNote: false })
-
-const filteredRows = computed(() => {
-  const q = searchQuery.value.trim().toLowerCase()
-  return rows.value.filter((item) => {
-    const matchStatus = !statusFilter.value || item.status === statusFilter.value
-    const matchQuery =
-      !q ||
-      item.booking_code.toLowerCase().includes(q) ||
-      item.customer_name.toLowerCase().includes(q) ||
-      item.court_name.toLowerCase().includes(q)
-    return matchStatus && matchQuery
-  })
+const dialogState = ref({
+  open: false,
+  targetStatus: null,
+  title: '',
+  message: '',
+  destructive: false,
+  showNote: false,
 })
 
-const selectedBooking = computed(() => rows.value.find((item) => item.id === selectedId.value) || null)
+let searchTimer = null
+
+const selectedBooking = computed(
+  () => rows.value.find((item) => item.id === selectedId.value) || null,
+)
+
+async function loadBookings() {
+  isLoading.value = true
+  errorMessage.value = ''
+  try {
+    const res = await listManagerBookings({
+      status: statusFilter.value || undefined,
+      q: searchQuery.value.trim() || undefined,
+      page: 1,
+      page_size: 25,
+    })
+    const items = Array.isArray(res?.items) ? res.items : []
+    rows.value = items
+    total.value = typeof res?.total === 'number' ? res.total : items.length
+    if (!items.some((b) => b.id === selectedId.value)) {
+      selectedId.value = items[0]?.id ?? null
+    }
+  } catch (err) {
+    errorMessage.value = err?.message || 'Gagal memuat daftar booking pengelola.'
+  } finally {
+    isLoading.value = false
+  }
+}
+
+function replaceRow(updated) {
+  const idx = rows.value.findIndex((b) => b.id === updated.id)
+  if (idx >= 0) rows.value[idx] = updated
+}
 
 function openAction(targetStatus, title, message, destructive = false, showNote = false) {
   dialogState.value = { open: true, targetStatus, title, message, destructive, showNote }
 }
 
-function confirmAction(note) {
+async function confirmAction(note) {
   if (!selectedBooking.value || !dialogState.value.targetStatus) return
-  selectedBooking.value.status = dialogState.value.targetStatus
-  if (note) selectedBooking.value.cancellation_note = note
-  notice.value = `Pratinjau lokal: status ${selectedBooking.value.booking_code} diperbarui (belum tersimpan ke PostgreSQL).`
+  const target = dialogState.value.targetStatus
   dialogState.value.open = false
+  isMutating.value = true
+  errorMessage.value = ''
+  notice.value = ''
+  try {
+    const updated = await updateManagerBookingStatus(selectedBooking.value.id, {
+      status: target,
+      cancellation_note: note || null,
+    })
+    replaceRow(updated)
+    notice.value = `Status booking ${updated.booking_code} berhasil diperbarui.`
+  } catch (err) {
+    errorMessage.value = err?.message || 'Gagal memperbarui status booking.'
+  } finally {
+    isMutating.value = false
+  }
 }
 
-function handleSavePayment({ amount_paid, payment_note }) {
-  if (!selectedBooking.value?.payment) return
-  const p = selectedBooking.value.payment
-  p.amount_paid = amount_paid
-  p.payment_note = payment_note
-  p.status = derivePaymentStatus(amount_paid, p.deposit_amount, p.total_amount)
-  notice.value = `Pratinjau lokal: pembayaran kumulatif ${selectedBooking.value.booking_code} diperbarui (simulasi UI).`
+async function handleSavePayment({ amount_paid, payment_note }) {
+  if (!selectedBooking.value) return
+  isMutating.value = true
+  errorMessage.value = ''
+  notice.value = ''
+  try {
+    const updated = await updateManagerBookingPayment(selectedBooking.value.id, {
+      amount_paid,
+      payment_note: payment_note || null,
+    })
+    replaceRow(updated)
+    notice.value = `Pembayaran kumulatif ${updated.booking_code} berhasil disimpan.`
+  } catch (err) {
+    errorMessage.value = err?.message || 'Gagal memperbarui pembayaran booking.'
+  } finally {
+    isMutating.value = false
+  }
 }
+
+watch(statusFilter, loadBookings)
+watch(searchQuery, () => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(loadBookings, 250)
+})
+
+onMounted(loadBookings)
 </script>
 
 <template>
@@ -58,16 +123,15 @@ function handleSavePayment({ amount_paid, payment_note }) {
     <header class="page-heading">
       <h1 class="display-heading page-title">Antrian Booking</h1>
       <p class="muted-text">
-        Pengelola dapat menyetujui, menolak, membatalkan (<em>Menunggu/Dikonfirmasi</em>), dan menandai selesai setelah jam berakhir. Booking <em>Selesai</em> tidak dapat dibatalkan.
+        Setujui, tolak, batalkan (<em>Menunggu/Dikonfirmasi</em>), tandai selesai setelah waktu bermain berakhir,
+        dan catat pembayaran kumulatif simulasi.
       </p>
     </header>
 
-    <DemoNoticeBanner />
-
     <div class="surface-card filters">
       <div class="field">
-        <label for="mgr-search">Cari Kode / Pelanggan / Lapangan</label>
-        <input id="mgr-search" v-model="searchQuery" type="search" placeholder="PDL-DEMO..." />
+        <label for="mgr-search">Cari Kode Booking</label>
+        <input id="mgr-search" v-model="searchQuery" type="search" placeholder="PDL-..." />
       </div>
       <div class="field">
         <label for="mgr-status">Status Booking</label>
@@ -82,26 +146,34 @@ function handleSavePayment({ amount_paid, payment_note }) {
       </div>
     </div>
 
+    <ErrorBanner v-if="errorMessage" :message="errorMessage" />
     <p v-if="notice" class="info-banner" role="status">{{ notice }}</p>
 
+    <LoadingState v-if="isLoading" label="Memuat antrian booking..." />
     <EmptyState
-      v-if="filteredRows.length === 0"
+      v-else-if="rows.length === 0"
       title="Tidak ada booking yang cocok"
-      description="Ubah filter pencarian untuk melihat data contoh lainnya."
+      description="Ubah filter pencarian untuk melihat booking lainnya."
     />
 
     <BookingTable
       v-else
-      :bookings="filteredRows"
+      :bookings="rows"
       :selected-id="selectedId"
       @select="(booking) => (selectedId = booking.id)"
     />
 
-    <section v-if="selectedBooking" class="surface-card detail-panel" aria-label="Panel kelola booking terpilih">
+    <section
+      v-if="selectedBooking"
+      class="surface-card detail-panel"
+      aria-label="Panel kelola booking terpilih"
+    >
       <header class="panel-head">
         <div>
           <h2 class="panel-heading">{{ selectedBooking.booking_code }}</h2>
-          <p class="muted-text sub">{{ selectedBooking.customer_name }} &middot; {{ selectedBooking.court_name }}</p>
+          <p class="muted-text sub">
+            Lapangan #{{ selectedBooking.court_id }} &middot; {{ selectedBooking.duration_hours }} jam
+          </p>
         </div>
         <StatusBadge type="booking" :status="selectedBooking.status" />
       </header>
@@ -111,6 +183,7 @@ function handleSavePayment({ amount_paid, payment_note }) {
           v-if="selectedBooking.status === 'pending'"
           class="btn btn-primary"
           type="button"
+          :disabled="isMutating"
           @click="openAction('confirmed', 'Setujui Booking?', 'Status booking akan berubah menjadi Dikonfirmasi.')"
         >
           Setujui
@@ -119,6 +192,7 @@ function handleSavePayment({ amount_paid, payment_note }) {
           v-if="selectedBooking.status === 'pending'"
           class="btn btn-secondary"
           type="button"
+          :disabled="isMutating"
           @click="openAction('rejected', 'Tolak Booking?', 'Slot waktu akan kembali tersedia.', true, true)"
         >
           Tolak
@@ -127,6 +201,7 @@ function handleSavePayment({ amount_paid, payment_note }) {
           v-if="['pending', 'confirmed'].includes(selectedBooking.status)"
           class="btn btn-secondary"
           type="button"
+          :disabled="isMutating"
           @click="openAction('cancelled', 'Batalkan Booking?', 'Tidak ada refund otomatis pada v1.', true, true)"
         >
           Batalkan
@@ -135,7 +210,8 @@ function handleSavePayment({ amount_paid, payment_note }) {
           v-if="selectedBooking.status === 'confirmed'"
           class="btn btn-secondary"
           type="button"
-          @click="openAction('completed', 'Tandai Selesai?', 'Pada backend, aksi ini hanya diizinkan setelah waktu akhir booking lewat.')"
+          :disabled="isMutating"
+          @click="openAction('completed', 'Tandai Selesai?', 'Aksi ini hanya diizinkan setelah waktu akhir booking lewat.')"
         >
           Tandai Selesai
         </button>
@@ -144,7 +220,7 @@ function handleSavePayment({ amount_paid, payment_note }) {
       <PaymentPanel
         v-if="selectedBooking.payment"
         :payment="selectedBooking.payment"
-        :disabled="['rejected', 'cancelled'].includes(selectedBooking.status)"
+        :disabled="isMutating || ['rejected', 'cancelled'].includes(selectedBooking.status)"
         @save="handleSavePayment"
       />
     </section>
