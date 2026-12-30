@@ -9,6 +9,7 @@ from app.api.routes import (
     bookings,
     health,
     manager_bookings,
+    manager_dashboard,
     manager_venues,
     venues,
 )
@@ -56,6 +57,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(manager_venues.router, prefix="/api")
     application.include_router(bookings.router, prefix="/api")
     application.include_router(manager_bookings.router, prefix="/api")
+    application.include_router(manager_dashboard.router, prefix="/api")
     return application
 
 
