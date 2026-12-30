@@ -81,3 +81,12 @@ class BookingRead(BaseModel):
     payment: PaymentRead | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class BookingListResponse(BaseModel):
+    """Paginated booking list response matching the REST API contract."""
+
+    items: list[BookingRead]
+    total: int
+    page: int
+    page_size: int

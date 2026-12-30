@@ -181,14 +181,14 @@ def test_create_booking_weekend_pricing_and_adjacent_slots_allowed(
     )
     assert r2.status_code == 201
 
-    # Overlapping [10:00, 12:00) must fail with 409 SLOT_ALREADY_BOOKED
+    # Overlapping [10:00, 12:00) must fail with 409 BOOKING_SLOT_UNAVAILABLE
     r_overlap = client.post(
         "/api/bookings",
         headers=headers,
         json={"court_id": court.id, "start_at": _wib_iso(saturday, 10), "duration_hours": 2},
     )
     assert r_overlap.status_code == 409
-    assert r_overlap.json()["code"] == "SLOT_ALREADY_BOOKED"
+    assert r_overlap.json()["code"] == "BOOKING_SLOT_UNAVAILABLE"
 
 
 def test_auth_role_and_strict_payload_rejected(
@@ -388,7 +388,7 @@ def test_concurrent_bookings_same_slot_only_one_succeeds(migrated_engine: Engine
         with ThreadPoolExecutor(max_workers=2) as pool:
             results = list(pool.map(lambda _: _attempt(), range(2)))
 
-        assert sorted(results) == ["created", "error:409:SLOT_ALREADY_BOOKED"]
+        assert sorted(results) == ["created", "error:409:BOOKING_SLOT_UNAVAILABLE"]
 
         with Session(migrated_engine) as verify_db:
             bookings = list(

@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from fastapi import status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload
 
@@ -20,7 +20,7 @@ from app.models.booking import Booking, Payment
 from app.models.enums import BLOCKING_BOOKING_STATUSES, BookingStatus, DayType
 from app.models.user import User
 from app.models.venue import Court
-from app.schemas.booking import BookingCreateRequest
+from app.schemas.booking import BookingCancelRequest, BookingCreateRequest
 from app.services.venue_service import is_court_config_complete
 from app.utils.booking_code import generate_booking_code
 from app.utils.money import calculate_deposit_amount, derive_payment_status
@@ -130,7 +130,7 @@ def create_customer_booking(
     if has_overlap is not None:
         raise AppError(
             status_code=status.HTTP_409_CONFLICT,
-            code="SLOT_ALREADY_BOOKED",
+            code="BOOKING_SLOT_UNAVAILABLE",
             detail="Slot waktu yang dipilih sudah dipesan.",
         )
 
@@ -169,10 +169,106 @@ def create_customer_booking(
         if OVERLAP_CONSTRAINT_NAME in str(exc.orig):
             raise AppError(
                 status_code=status.HTTP_409_CONFLICT,
-                code="SLOT_ALREADY_BOOKED",
+                code="BOOKING_SLOT_UNAVAILABLE",
                 detail="Slot waktu yang dipilih sudah dipesan.",
             ) from exc
         raise
+
+    return db.execute(
+        select(Booking).options(joinedload(Booking.payment)).where(Booking.id == booking.id)
+    ).scalar_one()
+
+
+def list_customer_bookings(
+    db: Session,
+    customer: User,
+    *,
+    status_filter: BookingStatus | None = None,
+    page: int = 1,
+    page_size: int = 10,
+) -> tuple[list[Booking], int]:
+    """Return paginated bookings belonging to `customer` ordered newest-first."""
+    filters = [Booking.customer_id == customer.id]
+    if status_filter is not None:
+        filters.append(Booking.status == status_filter.value)
+
+    total = db.execute(select(func.count(Booking.id)).where(*filters)).scalar_one()
+    items = list(
+        db.execute(
+            select(Booking)
+            .options(joinedload(Booking.payment))
+            .where(*filters)
+            .order_by(Booking.created_at.desc(), Booking.id.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+        .scalars()
+        .all()
+    )
+    return items, total
+
+
+def get_booking_detail(db: Session, booking_id: int, current_user: User) -> Booking:
+    """Return booking detail for the owning customer or assigned venue manager."""
+    booking = db.execute(
+        select(Booking)
+        .options(
+            joinedload(Booking.payment),
+            joinedload(Booking.court).joinedload(Court.venue),
+        )
+        .where(Booking.id == booking_id)
+    ).scalar_one_or_none()
+    if booking is None:
+        raise AppError(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code="BOOKING_NOT_FOUND",
+            detail="Booking tidak ditemukan.",
+        )
+    is_owner = booking.customer_id == current_user.id
+    is_venue_manager = booking.court.venue.manager_id == current_user.id
+    if not (is_owner or is_venue_manager):
+        raise AppError(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="FORBIDDEN_BOOKING_ACCESS",
+            detail="Anda tidak memiliki akses ke booking ini.",
+        )
+    return booking
+
+
+def cancel_customer_booking(
+    db: Session,
+    booking_id: int,
+    customer: User,
+    payload: BookingCancelRequest | None = None,
+) -> Booking:
+    """Cancel a customer's own `pending` booking using row-level locking."""
+    booking = db.execute(
+        select(Booking).where(Booking.id == booking_id).with_for_update()
+    ).scalar_one_or_none()
+    if booking is None:
+        raise AppError(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code="BOOKING_NOT_FOUND",
+            detail="Booking tidak ditemukan.",
+        )
+    if booking.customer_id != customer.id:
+        raise AppError(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="FORBIDDEN_BOOKING_ACCESS",
+            detail="Anda tidak memiliki akses ke booking ini.",
+        )
+    if booking.status != BookingStatus.PENDING.value:
+        raise AppError(
+            status_code=status.HTTP_409_CONFLICT,
+            code="INVALID_STATUS_TRANSITION",
+            detail="Hanya booking berstatus pending yang dapat dibatalkan oleh pelanggan.",
+        )
+
+    booking.status = BookingStatus.CANCELLED.value
+    booking.status_updated_by = customer.id
+    if payload is not None and payload.cancellation_note is not None:
+        booking.cancellation_note = payload.cancellation_note
+    db.commit()
 
     return db.execute(
         select(Booking).options(joinedload(Booking.payment)).where(Booking.id == booking.id)
