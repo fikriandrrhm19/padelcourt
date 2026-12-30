@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from slowapi.middleware import SlowAPIMiddleware
 
-from app.api.routes import auth, health, manager_venues, venues
+from app.api.routes import auth, bookings, health, manager_venues, venues
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.limiter import limiter
@@ -47,6 +47,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(auth.router, prefix="/api")
     application.include_router(venues.router, prefix="/api")
     application.include_router(manager_venues.router, prefix="/api")
+    application.include_router(bookings.router, prefix="/api")
     return application
 
 

@@ -5,6 +5,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, time, timedelta
 from decimal import Decimal
 
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, delete, select
+from sqlalchemy.orm import Session
+
 from app.core.config import Settings
 from app.core.security import create_access_token, hash_password
 from app.models.booking import Booking
@@ -13,18 +17,11 @@ from app.models.user import User
 from app.models.venue import Court, Venue
 from app.schemas.venue import (
     CourtUpdateRequest,
-    OperatingHourItemRequest,
-    PricingItemRequest,
 )
 from app.services.manager_venue_service import (
     _lock_owned_court_or_404,
-    replace_court_operating_hours,
-    replace_court_pricing,
     update_manager_court,
 )
-from fastapi.testclient import TestClient
-from sqlalchemy import Engine, delete, select
-from sqlalchemy.orm import Session
 
 
 def _auth_header(user: User, settings: Settings) -> dict[str, str]:
@@ -461,22 +458,33 @@ def test_concurrent_activation_waits_for_config_lock(migrated_engine: Engine) ->
         with Session(migrated_engine) as tx1:
             owner = tx1.get(User, mgr_id)
             assert owner is not None
-            # Acquire the same court-row lock used by all Batch 2 mutators.
+            # Acquire the same court-row lock used by all Batch 2 mutators and hold it
+            # until both pricing and 7-day operating hours are committed together.
             _lock_owned_court_or_404(tx1, court_id, owner)
             lock_acquired.set()
-            # Insert pricing and operating hours while holding the lock.
-            replace_court_pricing(
-                tx1,
-                court_id,
-                owner,
-                [PricingItemRequest(**item) for item in _full_pricing()],
+            tx1.add_all(
+                [
+                    CourtPricing(
+                        court_id=court_id,
+                        day_type=item["day_type"],
+                        hourly_rate=Decimal(item["hourly_rate"]),
+                    )
+                    for item in _full_pricing()
+                ]
             )
-            replace_court_operating_hours(
-                tx1,
-                court_id,
-                owner,
-                [OperatingHourItemRequest(**item) for item in _full_schedule()],
+            tx1.add_all(
+                [
+                    CourtOperatingHours(
+                        court_id=court_id,
+                        day_of_week=item["day_of_week"],
+                        is_closed=item["is_closed"],
+                        open_time=item["open_time"],
+                        close_time=item["close_time"],
+                    )
+                    for item in _full_schedule()
+                ]
             )
+            tx1.commit()
 
     def _activator() -> bool:
         lock_acquired.wait(timeout=5)
