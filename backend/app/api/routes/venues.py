@@ -1,10 +1,15 @@
 """Public read-only venue and court discovery endpoints."""
 
+from datetime import date
+from typing import Annotated
+
 from fastapi import APIRouter, Query, status
 from pydantic import Field
 
-from app.api.deps import DbSession
+from app.api.deps import AppSettings, DbSession
+from app.schemas.availability import AvailabilityResponse
 from app.schemas.venue import CourtRead, OperatingHourRead, PricingRead, VenuePublicRead
+from app.services.availability_service import calculate_court_availability
 from app.services.venue_service import (
     get_active_court,
     get_active_venue,
@@ -82,4 +87,27 @@ def get_court_detail(court_id: int, db: DbSession) -> CourtDetailRead:
         is_active=court.is_active,
         pricing=pricing_items,
         operating_hours=hour_items,
+    )
+
+
+@router.get(
+    "/courts/{court_id}/availability",
+    response_model=AvailabilityResponse,
+    status_code=status.HTTP_200_OK,
+    tags=["Availability"],
+)
+def get_court_availability(
+    court_id: int,
+    db: DbSession,
+    settings: AppSettings,
+    target_date: Annotated[date, Query(alias="date")],
+    duration_hours: Annotated[int, Query(ge=1, le=4)] = 1,
+) -> AvailabilityResponse:
+    """Return dynamic Asia/Jakarta slot availability for one active court."""
+    return calculate_court_availability(
+        db,
+        court_id,
+        target_date,
+        duration_hours,
+        max_advance_days=settings.max_advance_booking_days,
     )
