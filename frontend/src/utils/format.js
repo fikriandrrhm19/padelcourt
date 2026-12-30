@@ -28,29 +28,29 @@ const wibTimeFormatter = new Intl.DateTimeFormat('id-ID', {
 
 export function formatIdr(amount) {
   if (amount === null || amount === undefined || Number.isNaN(Number(amount))) {
-    return '—'
+    return '-'
   }
   return idrFormatter.format(Math.trunc(Number(amount)))
 }
 
 export function formatWibDate(isoString) {
-  if (!isoString) return '—'
+  if (!isoString) return '-'
   const date = new Date(isoString)
-  if (Number.isNaN(date.getTime())) return '—'
+  if (Number.isNaN(date.getTime())) return '-'
   return wibDateFormatter.format(date)
 }
 
 export function formatWibTime(isoString) {
-  if (!isoString) return '—'
+  if (!isoString) return '-'
   const date = new Date(isoString)
-  if (Number.isNaN(date.getTime())) return '—'
+  if (Number.isNaN(date.getTime())) return '-'
   return `${wibTimeFormatter.format(date)} WIB`
 }
 
 export function formatWibTimeRange(startIso, endIso) {
-  if (!startIso || !endIso) return '—'
+  if (!startIso || !endIso) return '-'
   const start = new Date(startIso)
   const end = new Date(endIso)
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return '—'
-  return `${wibTimeFormatter.format(start)}–${wibTimeFormatter.format(end)} WIB`
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return '-'
+  return `${wibTimeFormatter.format(start)}-${wibTimeFormatter.format(end)} WIB`
 }

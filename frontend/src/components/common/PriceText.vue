@@ -17,7 +17,7 @@ const formatted = computed(() => formatIdr(props.amount))
 </script>
 
 <template>
-  <span class="price-text">{{ formatted }}<template v-if="suffix && formatted !== '—'"> {{ suffix }}</template></span>
+  <span class="price-text">{{ formatted }}<template v-if="suffix && formatted !== '-'"> {{ suffix }}</template></span>
 </template>
 
 <style scoped>

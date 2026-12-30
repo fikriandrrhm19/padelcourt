@@ -2,7 +2,7 @@
  * FICTIONAL DEMO FIXTURES FOR PHASE 1 UI PREVIEW ONLY.
  *
  * All venue names, addresses, prices, schedules, and sample booking rows below
- * are synthetic placeholder data — NOT real businesses, bookings, or payments.
+ * are synthetic placeholder data - NOT real businesses, bookings, or payments.
  * Replace entirely with FastAPI / PostgreSQL responses during Phase 6 integration.
  */
 
@@ -32,7 +32,7 @@ function buildStandardSchedule(openTime = '07:00', closeTime = '22:00', closedDa
 export const DEMO_VENUES = [
   {
     id: 1,
-    name: 'Contoh Venue A — Kemang Selatan',
+    name: 'Contoh Venue A - Kemang Selatan',
     area: 'Jakarta Selatan',
     address: 'Jl. Contoh Raya No. 10 (Data Fiktif), Jakarta Selatan',
     description: 'Contoh venue padel dalam ruangan berdinding kaca dengan pencahayaan standar permainan.',
@@ -42,7 +42,7 @@ export const DEMO_VENUES = [
   },
   {
     id: 2,
-    name: 'Contoh Venue B — Senayan Barat',
+    name: 'Contoh Venue B - Senayan Barat',
     area: 'Jakarta Pusat',
     address: 'Jl. Contoh Olahraga No. 24 (Data Fiktif), Jakarta Pusat',
     description: 'Contoh venue padel semi-terbuka dengan pagar mesh logam dan rumput sintetis khusus padel.',
@@ -52,10 +52,10 @@ export const DEMO_VENUES = [
   },
   {
     id: 3,
-    name: 'Contoh Venue C — Kelapa Gading',
+    name: 'Contoh Venue C - Kelapa Gading',
     area: 'Jakarta Utara',
     address: 'Jl. Contoh Boulevard No. 8 (Data Fiktif), Jakarta Utara',
-    description: 'Contoh venue padel lingkungan untuk sesi bermain santai 1–4 jam penuh.',
+    description: 'Contoh venue padel lingkungan untuk sesi bermain santai 1-4 jam penuh.',
     is_active: true,
     starting_rate: 220000,
     active_court_count: 1,
@@ -66,7 +66,7 @@ export const DEMO_COURTS = [
   {
     id: 101,
     venue_id: 1,
-    name: 'Court 1 — Indoor Glass',
+    name: 'Court 1 - Indoor Glass',
     description: 'Contoh lapangan indoor berdinding kaca.',
     is_active: true,
     pricing: { weekday: 250000, weekend: 320000 },
@@ -75,7 +75,7 @@ export const DEMO_COURTS = [
   {
     id: 102,
     venue_id: 1,
-    name: 'Court 2 — Panoramic',
+    name: 'Court 2 - Panoramic',
     description: 'Contoh lapangan kaca panoramik standar.',
     is_active: true,
     pricing: { weekday: 280000, weekend: 350000 },
@@ -84,7 +84,7 @@ export const DEMO_COURTS = [
   {
     id: 201,
     venue_id: 2,
-    name: 'Court A — Covered Glass',
+    name: 'Court A - Covered Glass',
     description: 'Contoh lapangan semi-indoor berkanopi.',
     is_active: true,
     pricing: { weekday: 300000, weekend: 380000 },
@@ -93,7 +93,7 @@ export const DEMO_COURTS = [
   {
     id: 202,
     venue_id: 2,
-    name: 'Court B — Practice',
+    name: 'Court B - Practice',
     description: 'Contoh lapangan latihan (nonaktif untuk uji badge).',
     is_active: false,
     pricing: { weekday: 260000, weekend: 330000 },
@@ -102,7 +102,7 @@ export const DEMO_COURTS = [
   {
     id: 301,
     venue_id: 3,
-    name: 'Court 1 — Outdoor Mesh',
+    name: 'Court 1 - Outdoor Mesh',
     description: 'Contoh lapangan padel berpagar mesh dan kaca.',
     is_active: true,
     pricing: { weekday: 220000, weekend: 290000 },
@@ -115,9 +115,9 @@ export const DEMO_SAMPLE_BOOKINGS = [
     id: 9001,
     booking_code: 'PDL-DEMO01-A1B2C3',
     venue_id: 1,
-    venue_name: 'Contoh Venue A — Kemang Selatan',
+    venue_name: 'Contoh Venue A - Kemang Selatan',
     court_id: 101,
-    court_name: 'Court 1 — Indoor Glass',
+    court_name: 'Court 1 - Indoor Glass',
     customer_name: 'Pelanggan Contoh 1',
     start_at: '2027-01-15T10:00:00Z',
     end_at: '2027-01-15T12:00:00Z',
@@ -138,9 +138,9 @@ export const DEMO_SAMPLE_BOOKINGS = [
     id: 9002,
     booking_code: 'PDL-DEMO02-D4E5F6',
     venue_id: 1,
-    venue_name: 'Contoh Venue A — Kemang Selatan',
+    venue_name: 'Contoh Venue A - Kemang Selatan',
     court_id: 102,
-    court_name: 'Court 2 — Panoramic',
+    court_name: 'Court 2 - Panoramic',
     customer_name: 'Pelanggan Contoh 2',
     start_at: '2027-01-16T02:00:00Z',
     end_at: '2027-01-16T04:00:00Z',
@@ -161,9 +161,9 @@ export const DEMO_SAMPLE_BOOKINGS = [
     id: 9003,
     booking_code: 'PDL-DEMO03-G7H8J9',
     venue_id: 1,
-    venue_name: 'Contoh Venue A — Kemang Selatan',
+    venue_name: 'Contoh Venue A - Kemang Selatan',
     court_id: 101,
-    court_name: 'Court 1 — Indoor Glass',
+    court_name: 'Court 1 - Indoor Glass',
     customer_name: 'Pelanggan Contoh 3',
     start_at: '2026-12-20T03:00:00Z',
     end_at: '2026-12-20T04:00:00Z',

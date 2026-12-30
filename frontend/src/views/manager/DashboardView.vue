@@ -35,7 +35,7 @@ const chartItems = computed(() => {
 })
 
 const occupancyDisplay = computed(() => {
-  if (!summary.value || summary.value.occupancy_pct === null) return '—'
+  if (!summary.value || summary.value.occupancy_pct === null) return '-'
   return `${summary.value.occupancy_pct}%`
 })
 

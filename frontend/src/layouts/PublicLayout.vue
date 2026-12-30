@@ -22,8 +22,9 @@ function handleLogout() {
   <div class="public-shell">
     <header class="site-header">
       <div class="container header-inner">
-        <RouterLink class="brand-mark display-heading" to="/" @click="closeMenu">
-          PadelCourt
+        <RouterLink class="wordmark" to="/" @click="closeMenu">
+          <span class="mark">P</span>
+          <span>PADELCOURT<span class="wordmark-dot">.</span></span>
         </RouterLink>
 
         <button
@@ -72,7 +73,7 @@ function handleLogout() {
         <div>
           <p class="brand-mark display-heading">PadelCourt</p>
           <p class="muted-text footer-note">
-            Aplikasi tugas kuliah Web Application Development — khusus pemesanan lapangan padel.
+            Aplikasi tugas kuliah Web Application Development - khusus pemesanan lapangan padel.
             Pembayaran pada versi ini bersifat simulasi manual.
           </p>
         </div>

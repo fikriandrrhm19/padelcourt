@@ -1,5 +1,5 @@
 /*
- * PadelCourt Design Tokens — Modern Editorial Sports Booking
+ * PadelCourt Design Tokens - Modern Editorial Sports Booking
  *
  * Contrast rule (mandatory):
  * Electric lime (#CCFF00) has ~1.16:1 contrast on white.
@@ -11,15 +11,16 @@
  */
 
 :root {
-  /* Core palette */
-  --color-ink: #0b0b0b;
+  /* Core palette - matched to PadelCourt editorial prototype */
+  --color-ink: #10110d;
+  --color-ink-soft: #1a1c15;
   --color-white: #ffffff;
-  --color-accent: #ccff00;
-  --color-accent-hover: #b8e600;
-  --color-concrete: #e6e6e6;
-  --color-text-secondary: #525252;
-  --color-surface-muted: #f5f5f2;
-  --color-border: #d9d9d9;
+  --color-accent: #d4f83d;
+  --color-accent-hover: #c5eb28;
+  --color-concrete: #e6e6e0;
+  --color-text-secondary: #5c5e54;
+  --color-surface-muted: #f6f6f2;
+  --color-border: #e0e0d8;
 
   /* Accessible semantic colors */
   --color-error: #b91c1c;
@@ -31,9 +32,9 @@
   --color-info: #1e40af;
   --color-info-bg: #eff6ff;
 
-  /* Typography (system fallbacks pending D-024) */
-  --font-display: 'Arial Narrow', 'Impact', system-ui, sans-serif;
-  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* Typography - prototype Oswald + DM Sans with clean fallbacks */
+  --font-display: 'Oswald', 'Arial Narrow', 'Impact', system-ui, sans-serif;
+  --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   /* Spacing scale (4/8px increments) */
   --space-1: 0.25rem;
@@ -47,14 +48,14 @@
   --space-12: 3rem;
   --space-16: 4rem;
 
-  /* Border radius */
-  --radius-sm: 8px;
-  --radius-input: 12px;
-  --radius-card: 16px;
+  /* Border radius - sharper editorial geometry matching prototype */
+  --radius-sm: 4px;
+  --radius-input: 4px;
+  --radius-card: 6px;
   --radius-pill: 9999px;
 
   /* Layout metrics */
   --container-max: 1240px;
-  --header-height: 4rem;
-  --sidebar-width: 248px;
+  --header-height: 4.5rem;
+  --sidebar-width: 252px;
 }

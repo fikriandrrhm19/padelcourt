@@ -14,11 +14,13 @@ const courts = ref([])
 const isLoading = ref(true)
 const errorMessage = ref('')
 const notFound = ref(false)
+const imageFailed = ref(false)
 
 async function loadVenue() {
   isLoading.value = true
   errorMessage.value = ''
   notFound.value = false
+  imageFailed.value = false
   try {
     const venueId = Number(route.params.venueId)
     const [venueData, courtData] = await Promise.all([
@@ -64,9 +66,23 @@ onMounted(loadVenue)
 
     <template v-else>
       <section class="venue-hero surface-card">
-        <div class="hero-media" role="img" :aria-label="`Placeholder foto padel ${venue.name}`">
-          <span class="placeholder-label">Placeholder Lapangan Padel</span>
-          <span class="placeholder-sub muted-text">Dinding kaca, pagar mesh &amp; rumput sintetis padel</span>
+        <div class="hero-media">
+          <img
+            v-if="venue.image_path && !imageFailed"
+            :src="venue.image_path"
+            :alt="`Lapangan padel di ${venue.name}`"
+            class="hero-photo"
+            @error="imageFailed = true"
+          />
+          <div
+            v-else
+            class="hero-placeholder"
+            role="img"
+            :aria-label="`Placeholder foto padel ${venue.name}`"
+          >
+            <span class="placeholder-label">Placeholder Lapangan Padel</span>
+            <span class="placeholder-sub muted-text">Dinding kaca, pagar mesh &amp; rumput sintetis padel</span>
+          </div>
         </div>
 
         <div class="hero-info">
@@ -117,6 +133,21 @@ onMounted(loadVenue)
 
 .hero-media {
   aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: var(--radius-input);
+  background-color: var(--color-ink);
+}
+
+.hero-photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.hero-placeholder {
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;

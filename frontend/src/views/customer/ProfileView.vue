@@ -13,7 +13,7 @@ const errorMessage = ref('')
 
 const roleLabel = computed(() => {
   const role = authStore.user?.role
-  return role ? ROLE_LABELS[role] || role : '—'
+  return role ? ROLE_LABELS[role] || role : '-'
 })
 
 async function handleRefresh() {
@@ -52,7 +52,7 @@ function handleLogout() {
         </div>
         <div>
           <dt class="muted-text">Email</dt>
-          <dd>{{ authStore.user?.email || '—' }}</dd>
+          <dd>{{ authStore.user?.email || '-' }}</dd>
         </div>
         <div>
           <dt class="muted-text">Peran</dt>

@@ -18,8 +18,8 @@ export const PAYMENT_STATUS_META = Object.freeze({
 })
 
 export const DAY_TYPE_LABELS = Object.freeze({
-  weekday: 'Hari Kerja (Sen–Jum)',
-  weekend: 'Akhir Pekan (Sab–Min)',
+  weekday: 'Hari Kerja (Sen-Jum)',
+  weekend: 'Akhir Pekan (Sab-Min)',
 })
 
 export const ROLE_LABELS = Object.freeze({
@@ -28,9 +28,9 @@ export const ROLE_LABELS = Object.freeze({
 })
 
 export function getBookingStatusMeta(status) {
-  return BOOKING_STATUS_META[status] || { label: String(status || '—'), tone: 'neutral' }
+  return BOOKING_STATUS_META[status] || { label: String(status || '-'), tone: 'neutral' }
 }
 
 export function getPaymentStatusMeta(status) {
-  return PAYMENT_STATUS_META[status] || { label: String(status || '—'), tone: 'neutral' }
+  return PAYMENT_STATUS_META[status] || { label: String(status || '-'), tone: 'neutral' }
 }

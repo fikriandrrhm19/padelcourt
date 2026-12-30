@@ -258,7 +258,7 @@ onMounted(init)
           <header class="editor-head">
             <div>
               <h2 class="editor-title">{{ selectedCourt.name }}</h2>
-              <p class="muted-text item-price">{{ selectedCourt.description || '—' }}</p>
+              <p class="muted-text item-price">{{ selectedCourt.description || '-' }}</p>
             </div>
             <div style="display: flex; gap: var(--space-2);">
               <button

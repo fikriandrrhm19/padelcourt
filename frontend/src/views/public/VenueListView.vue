@@ -5,8 +5,10 @@ import LoadingState from '../../components/common/LoadingState.vue'
 import ErrorBanner from '../../components/common/ErrorBanner.vue'
 import EmptyState from '../../components/common/EmptyState.vue'
 import { listVenues } from '../../services/venueService'
+import { useRoute } from 'vue-router'
 
-const searchQuery = ref('')
+const route = useRoute()
+const searchQuery = ref(typeof route.query.area === 'string' ? route.query.area : '')
 const sortBy = ref('name_asc')
 const rawVenues = ref([])
 const isLoading = ref(true)
@@ -48,6 +50,14 @@ watch(searchQuery, () => {
   searchTimer = setTimeout(loadVenues, 250)
 })
 
+// Sync search field with homepage quick-search URL parameters.
+watch(
+  () => route.query.area,
+  (area) => {
+    searchQuery.value = typeof area === 'string' ? area : ''
+  },
+)
+
 onMounted(loadVenues)
 </script>
 
@@ -74,7 +84,7 @@ onMounted(loadVenues)
       <div class="field">
         <label for="venue-sort">Urutkan</label>
         <select id="venue-sort" v-model="sortBy">
-          <option value="name_asc">Nama (A–Z)</option>
+          <option value="name_asc">Nama (A-Z)</option>
           <option value="price_asc">Harga Terendah</option>
           <option value="price_desc">Harga Tertinggi</option>
         </select>

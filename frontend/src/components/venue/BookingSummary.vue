@@ -38,7 +38,7 @@ const depositAmount = computed(() => calculateDepositHalfUp(totalPrice.value, DE
       </div>
       <div>
         <dt class="muted-text">Tanggal (WIB)</dt>
-        <dd>{{ localDate || '—' }}</dd>
+        <dd>{{ localDate || '-' }}</dd>
       </div>
       <div>
         <dt class="muted-text">Kategori Tarif</dt>
@@ -46,7 +46,7 @@ const depositAmount = computed(() => calculateDepositHalfUp(totalPrice.value, DE
       </div>
       <div>
         <dt class="muted-text">Waktu</dt>
-        <dd>{{ isReady ? `${startLabel}–${endLabel} WIB (${durationHours} jam)` : 'Pilih 1–4 jam' }}</dd>
+        <dd>{{ isReady ? `${startLabel}-${endLabel} WIB (${durationHours} jam)` : 'Pilih 1-4 jam' }}</dd>
       </div>
       <div>
         <dt class="muted-text">Tarif / Jam</dt>
@@ -67,7 +67,7 @@ const depositAmount = computed(() => calculateDepositHalfUp(totalPrice.value, DE
 
     <p class="approval-note">
       Pengajuan baru berstatus <strong>Menunggu Konfirmasi</strong> hingga disetujui pengelola venue.
-      Pembayaran bersifat simulasi manual — tidak ada payment gateway. Total final selalu dihitung ulang oleh server.
+      Pembayaran bersifat simulasi manual - tidak ada payment gateway. Total final selalu dihitung ulang oleh server.
     </p>
 
     <button

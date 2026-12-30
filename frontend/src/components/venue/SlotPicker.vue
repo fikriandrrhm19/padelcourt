@@ -35,7 +35,7 @@ function getSlotStatusLabel(slot, isSelected) {
       <div>
         <h2 id="slot-picker-title" class="slot-title">Pilih Slot Waktu (WIB)</h2>
         <p class="muted-text slot-hint">
-          Pilih 1–4 jam penuh yang berurutan. Slot yang tidak tersedia tidak dapat dipilih.
+          Pilih 1-4 jam penuh yang berurutan. Slot yang tidak tersedia tidak dapat dipilih.
         </p>
       </div>
       <div class="slot-legend" aria-label="Keterangan status slot">
@@ -67,7 +67,7 @@ function getSlotStatusLabel(slot, isSelected) {
         :aria-pressed="selectedIndices.includes(index)"
         @click="emit('select-slot', index)"
       >
-        <span class="slot-time">{{ slot.local_start }}–{{ slot.local_end }}</span>
+        <span class="slot-time">{{ slot.local_start }}-{{ slot.local_end }}</span>
         <span class="slot-state">{{ getSlotStatusLabel(slot, selectedIndices.includes(index)) }}</span>
       </button>
     </div>

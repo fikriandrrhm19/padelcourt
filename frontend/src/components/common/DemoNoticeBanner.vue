@@ -3,7 +3,7 @@ defineProps({
   message: {
     type: String,
     default:
-      'Mode Pratinjau UI — Data yang ditampilkan adalah contoh fiktif untuk pengembangan antarmuka, belum terhubung ke backend PostgreSQL.',
+      'Mode Pratinjau UI - Data yang ditampilkan adalah contoh fiktif untuk pengembangan antarmuka, belum terhubung ke backend PostgreSQL.',
   },
 })
 </script>

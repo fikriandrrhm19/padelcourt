@@ -197,11 +197,11 @@ onMounted(loadCourt)
 
       <div class="surface-card date-bar">
         <div class="field date-field">
-          <label for="booking-date">Pilih Tanggal Main (Asia/Jakarta — WIB)</label>
+          <label for="booking-date">Pilih Tanggal Main (Asia/Jakarta - WIB)</label>
           <input id="booking-date" v-model="selectedDate" type="date" :min="todayWibIso()" />
         </div>
         <p class="muted-text date-note">
-          Pilih 1–4 slot jam penuh berturut-turut. Harga akhir dihitung oleh server.
+          Pilih 1-4 slot jam penuh berturut-turut. Harga akhir dihitung oleh server.
         </p>
       </div>
 

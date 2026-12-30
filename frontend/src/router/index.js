@@ -15,7 +15,7 @@ import ManagerCourtsView from '../views/manager/ManagerCourtsView.vue'
 import ManagerVenueView from '../views/manager/ManagerVenueView.vue'
 
 /**
- * Application routes (Phase 1 UI complete — mock preview only).
+ * Application routes (Phase 1 UI complete - mock preview only).
  *
  * NOTE: Route meta fields (`layout`, `requiresAuth`, `roles`) are for UX only.
  * Real authentication, RBAC, and ownership checks are enforced in FastAPI.

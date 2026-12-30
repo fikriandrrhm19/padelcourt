@@ -22,8 +22,9 @@ function handleLogout() {
   <div class="manager-shell">
     <aside id="manager-sidebar" class="manager-sidebar" :class="{ open: isSidebarOpen }">
       <div class="sidebar-header">
-        <RouterLink class="brand-mark display-heading" to="/manager" @click="closeSidebar">
-          PadelCourt
+        <RouterLink class="wordmark wordmark-light" to="/manager" @click="closeSidebar">
+          <span class="mark">P</span>
+          <span>PADELCOURT<span class="wordmark-dot">.</span></span>
         </RouterLink>
         <span class="role-chip">Panel Pengelola</span>
       </div>

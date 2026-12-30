@@ -55,7 +55,7 @@ const emit = defineEmits(['select'])
                 type="payment"
                 :status="booking.payment.status"
               />
-              <span v-else class="muted-text">—</span>
+              <span v-else class="muted-text">-</span>
             </td>
             <td>
               <button class="btn btn-secondary action-btn" type="button" @click="emit('select', booking)">

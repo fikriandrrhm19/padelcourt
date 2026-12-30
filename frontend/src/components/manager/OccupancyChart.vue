@@ -52,7 +52,7 @@ function getBarWidth(item) {
           <span class="bar-stats muted-text">
             {{ item.booked_hours }} / {{ item.available_hours }} jam
             <strong>
-              ({{ getPercentage(item) === null ? '—' : `${getPercentage(item)}%` }})
+              ({{ getPercentage(item) === null ? '-' : `${getPercentage(item)}%` }})
             </strong>
           </span>
         </div>
