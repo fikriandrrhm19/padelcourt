@@ -1,13 +1,32 @@
 <script setup>
 import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import ErrorBanner from '../../components/common/ErrorBanner.vue'
+import { registerCustomer } from '../../services/authService'
+
+const router = useRouter()
 
 const fullName = ref('')
 const email = ref('')
 const password = ref('')
-const formNotice = ref('')
+const isSubmitting = ref(false)
+const errorMessage = ref('')
 
-function handleSubmit() {
-  formNotice.value = 'Pendaftaran backend belum aktif pada fondasi frontend ini (Phase 3 & Phase 6).'
+async function handleSubmit() {
+  errorMessage.value = ''
+  isSubmitting.value = true
+  try {
+    await registerCustomer({
+      full_name: fullName.value.trim(),
+      email: email.value.trim(),
+      password: password.value,
+    })
+    await router.push({ name: 'login', query: { registered: '1' } })
+  } catch (err) {
+    errorMessage.value = err?.message || 'Pendaftaran gagal. Silakan periksa kembali data Anda.'
+  } finally {
+    isSubmitting.value = false
+  }
 }
 </script>
 
@@ -59,9 +78,11 @@ function handleSubmit() {
           />
         </div>
 
-        <p v-if="formNotice" class="info-banner" role="status">{{ formNotice }}</p>
+        <ErrorBanner v-if="errorMessage" :message="errorMessage" />
 
-        <button class="btn btn-primary submit-btn" type="submit">Buat Akun</button>
+        <button class="btn btn-primary submit-btn" type="submit" :disabled="isSubmitting">
+          {{ isSubmitting ? 'Membuat akun...' : 'Buat Akun' }}
+        </button>
       </form>
 
       <p class="auth-footer muted-text">

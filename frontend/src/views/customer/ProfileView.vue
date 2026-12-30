@@ -1,14 +1,38 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import ErrorBanner from '../../components/common/ErrorBanner.vue'
+import { fetchCurrentUser } from '../../services/authService'
 import { useAuthStore } from '../../stores/auth'
 import { ROLE_LABELS } from '../../utils/labels'
 
+const router = useRouter()
 const authStore = useAuthStore()
+const isRefreshing = ref(false)
+const errorMessage = ref('')
 
 const roleLabel = computed(() => {
   const role = authStore.user?.role
   return role ? ROLE_LABELS[role] || role : '—'
 })
+
+async function handleRefresh() {
+  errorMessage.value = ''
+  isRefreshing.value = true
+  try {
+    const profile = await fetchCurrentUser()
+    authStore.setSession({ accessToken: authStore.token, profile })
+  } catch (err) {
+    errorMessage.value = err?.message || 'Gagal memuat ulang profil akun.'
+  } finally {
+    isRefreshing.value = false
+  }
+}
+
+function handleLogout() {
+  authStore.clearSession()
+  router.push({ name: 'login' })
+}
 </script>
 
 <template>
@@ -19,6 +43,8 @@ const roleLabel = computed(() => {
     </header>
 
     <section class="surface-card profile-card" aria-label="Detail profil">
+      <ErrorBanner v-if="errorMessage" :message="errorMessage" />
+
       <dl class="profile-grid">
         <div>
           <dt class="muted-text">Nama Lengkap</dt>
@@ -33,6 +59,15 @@ const roleLabel = computed(() => {
           <dd>{{ roleLabel }}</dd>
         </div>
       </dl>
+
+      <div style="display: flex; gap: var(--space-3); margin-top: var(--space-5);">
+        <button class="btn btn-secondary" type="button" :disabled="isRefreshing" @click="handleRefresh">
+          {{ isRefreshing ? 'Memuat...' : 'Muat Ulang Profil' }}
+        </button>
+        <button class="btn btn-primary" type="button" @click="handleLogout">
+          Keluar
+        </button>
+      </div>
     </section>
   </div>
 </template>

@@ -1,12 +1,45 @@
 <script setup>
 import { ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import ErrorBanner from '../../components/common/ErrorBanner.vue'
+import { loginUser } from '../../services/authService'
+import { useAuthStore } from '../../stores/auth'
+
+const route = useRoute()
+const router = useRouter()
+const authStore = useAuthStore()
 
 const email = ref('')
 const password = ref('')
-const formNotice = ref('')
+const isSubmitting = ref(false)
+const errorMessage = ref('')
 
-function handleSubmit() {
-  formNotice.value = 'Autentikasi backend belum aktif pada fondasi frontend ini (Phase 3 & Phase 6).'
+async function handleSubmit() {
+  errorMessage.value = ''
+  isSubmitting.value = true
+  try {
+    const result = await loginUser({
+      email: email.value.trim(),
+      password: password.value,
+    })
+    authStore.setSession({
+      accessToken: result.access_token,
+      profile: result.user,
+    })
+
+    const redirectPath = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+    if (redirectPath.startsWith('/') && !redirectPath.startsWith('//')) {
+      await router.push(redirectPath)
+    } else if (authStore.isManager) {
+      await router.push({ name: 'manager-dashboard' })
+    } else {
+      await router.push({ name: 'home' })
+    }
+  } catch (err) {
+    errorMessage.value = err?.message || 'Gagal masuk. Periksa kembali email dan kata sandi.'
+  } finally {
+    isSubmitting.value = false
+  }
 }
 </script>
 
@@ -43,9 +76,15 @@ function handleSubmit() {
           />
         </div>
 
-        <p v-if="formNotice" class="info-banner" role="status">{{ formNotice }}</p>
+        <p v-if="route.query.registered === '1'" class="info-banner" role="status">
+          Akun berhasil dibuat. Silakan masuk menggunakan email dan kata sandi Anda.
+        </p>
 
-        <button class="btn btn-primary submit-btn" type="submit">Masuk</button>
+        <ErrorBanner v-if="errorMessage" :message="errorMessage" />
+
+        <button class="btn btn-primary submit-btn" type="submit" :disabled="isSubmitting">
+          {{ isSubmitting ? 'Memproses...' : 'Masuk' }}
+        </button>
       </form>
 
       <p class="auth-footer muted-text">
