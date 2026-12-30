@@ -514,3 +514,157 @@ def test_concurrent_activation_waits_for_config_lock(migrated_engine: Engine) ->
             cleanup.execute(delete(User).where(User.id == mgr_id))
             cleanup.commit()
 
+
+def test_manager_read_endpoints_scope_and_authz(
+    client: TestClient, db_session: Session, test_settings: Settings
+) -> None:
+    """Verify GET /manager/venues, /venues/{id}/courts, /courts/{id}/pricing & /operating-hours."""
+    mgr1, mgr2, cust, v1, v2 = _seed_managers(db_session)
+    v1_inactive_court = Court(venue_id=v1.id, name="Draft Court", is_active=False)
+    v2_court = Court(venue_id=v2.id, name="Other Court", is_active=False)
+    db_session.add_all([v1_inactive_court, v2_court])
+    db_session.flush()
+
+    mgr1_h = _auth_header(mgr1, test_settings)
+    mgr2_h = _auth_header(mgr2, test_settings)
+    cust_h = _auth_header(cust, test_settings)
+
+    # Seed pricing & operating hours on mgr1's court
+    assert (
+        client.put(
+            f"/api/manager/courts/{v1_inactive_court.id}/pricing",
+            json=[
+                {"day_type": "weekday", "hourly_rate": 210000},
+                {"day_type": "weekend", "hourly_rate": 310000},
+            ],
+            headers=mgr1_h,
+        ).status_code
+        == 200
+    )
+    assert (
+        client.put(
+            f"/api/manager/courts/{v1_inactive_court.id}/operating-hours",
+            json=_full_schedule("08:00", "21:00"),
+            headers=mgr1_h,
+        ).status_code
+        == 200
+    )
+
+    # Unauthenticated -> 401
+    assert client.get("/api/manager/venues").status_code == 401
+    assert client.get(f"/api/manager/venues/{v1.id}/courts").status_code == 401
+    assert client.get(f"/api/manager/courts/{v1_inactive_court.id}/pricing").status_code == 401
+    assert (
+        client.get(f"/api/manager/courts/{v1_inactive_court.id}/operating-hours").status_code == 401
+    )
+
+    # Customer -> 403
+    assert client.get("/api/manager/venues", headers=cust_h).status_code == 403
+    assert client.get(f"/api/manager/venues/{v1.id}/courts", headers=cust_h).status_code == 403
+
+    # Owner reads only their own venues & includes inactive courts
+    r_venues = client.get("/api/manager/venues", headers=mgr1_h)
+    assert r_venues.status_code == 200
+    assert [v["id"] for v in r_venues.json()] == [v1.id]
+
+    r_courts = client.get(f"/api/manager/venues/{v1.id}/courts", headers=mgr1_h)
+    assert r_courts.status_code == 200
+    assert [c["id"] for c in r_courts.json()] == [v1_inactive_court.id]
+    assert r_courts.json()[0]["is_active"] is False
+
+    r_pricing = client.get(f"/api/manager/courts/{v1_inactive_court.id}/pricing", headers=mgr1_h)
+    assert r_pricing.status_code == 200
+    assert {p["day_type"]: p["hourly_rate"] for p in r_pricing.json()} == {
+        "weekday": 210000,
+        "weekend": 310000,
+    }
+
+    r_hours = client.get(
+        f"/api/manager/courts/{v1_inactive_court.id}/operating-hours", headers=mgr1_h
+    )
+    assert r_hours.status_code == 200
+    assert len(r_hours.json()) == 7
+
+    # Cross-owner access -> 403
+    assert client.get(f"/api/manager/venues/{v1.id}/courts", headers=mgr2_h).status_code == 403
+    assert (
+        client.get(f"/api/manager/courts/{v1_inactive_court.id}/pricing", headers=mgr2_h).status_code
+        == 403
+    )
+    assert (
+        client.get(
+            f"/api/manager/courts/{v1_inactive_court.id}/operating-hours", headers=mgr2_h
+        ).status_code
+        == 403
+    )
+
+    # Nonexistent IDs -> 404
+    assert client.get("/api/manager/venues/999999/courts", headers=mgr1_h).status_code == 404
+    assert client.get("/api/manager/courts/999999/pricing", headers=mgr1_h).status_code == 404
+    assert (
+        client.get("/api/manager/courts/999999/operating-hours", headers=mgr1_h).status_code == 404
+    )
+
+
+def test_delete_manager_court_authz_and_booking_guard(
+    client: TestClient, db_session: Session, test_settings: Settings
+) -> None:
+    """DELETE /api/manager/courts/{id}: 401/403/404, 409 if bookings exist, 204 otherwise."""
+    mgr1, mgr2, cust, v1, _v2 = _seed_managers(db_session)
+    empty_court = Court(venue_id=v1.id, name="Removable Court", is_active=False)
+    booked_court = Court(venue_id=v1.id, name="Booked Court", is_active=True)
+    db_session.add_all([empty_court, booked_court])
+    db_session.flush()
+
+    db_session.add(
+        CourtPricing(
+            court_id=empty_court.id,
+            day_type="weekday",
+            hourly_rate=Decimal(200000),
+        )
+    )
+    db_session.add(
+        Booking(
+            booking_code="PDL-20270120-DEL001",
+            customer_id=cust.id,
+            court_id=booked_court.id,
+            start_at=datetime(2027, 1, 20, 2, 0, tzinfo=UTC),
+            end_at=datetime(2027, 1, 20, 3, 0, tzinfo=UTC),
+            duration_hours=1,
+            hourly_rate_snapshot=Decimal(200000),
+            total_price=Decimal(200000),
+            status="cancelled",
+        )
+    )
+    db_session.flush()
+
+    mgr1_h = _auth_header(mgr1, test_settings)
+    mgr2_h = _auth_header(mgr2, test_settings)
+    cust_h = _auth_header(cust, test_settings)
+
+    assert client.delete(f"/api/manager/courts/{empty_court.id}").status_code == 401
+    assert (
+        client.delete(f"/api/manager/courts/{empty_court.id}", headers=cust_h).status_code == 403
+    )
+    assert (
+        client.delete(f"/api/manager/courts/{empty_court.id}", headers=mgr2_h).status_code == 403
+    )
+    assert client.delete("/api/manager/courts/999999", headers=mgr1_h).status_code == 404
+
+    # Booking history (even cancelled) blocks deletion with 409
+    r_conflict = client.delete(f"/api/manager/courts/{booked_court.id}", headers=mgr1_h)
+    assert r_conflict.status_code == 409
+    assert r_conflict.json()["code"] == "COURT_HAS_BOOKINGS"
+
+    # Court without bookings deletes cleanly with 204 and cascades config cleanup
+    r_del = client.delete(f"/api/manager/courts/{empty_court.id}", headers=mgr1_h)
+    assert r_del.status_code == 204
+    assert db_session.get(Court, empty_court.id) is None
+    remaining_pricing = (
+        db_session.execute(
+            select(CourtPricing).where(CourtPricing.court_id == empty_court.id)
+        )
+        .scalars()
+        .all()
+    )
+    assert remaining_pricing == []

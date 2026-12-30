@@ -19,6 +19,11 @@ from app.schemas.venue import (
 )
 from app.services.manager_venue_service import (
     create_manager_court,
+    delete_manager_court,
+    get_manager_court_operating_hours,
+    get_manager_court_pricing,
+    list_manager_venue_courts,
+    list_manager_venues,
     replace_court_operating_hours,
     replace_court_pricing,
     update_manager_court,
@@ -28,6 +33,78 @@ from app.services.manager_venue_service import (
 router = APIRouter(prefix="/manager", tags=["Manager"])
 
 CurrentManager = Annotated[User, Depends(require_manager)]
+
+
+@router.get(
+    "/venues",
+    response_model=list[VenuePublicRead],
+    status_code=status.HTTP_200_OK,
+)
+def get_manager_venues(
+    db: DbSession,
+    manager: CurrentManager,
+) -> list[VenuePublicRead]:
+    """List all venues assigned to the authenticated manager."""
+    venues = list_manager_venues(db, manager)
+    return [VenuePublicRead.model_validate(v) for v in venues]
+
+
+@router.get(
+    "/venues/{venue_id}/courts",
+    response_model=list[CourtRead],
+    status_code=status.HTTP_200_OK,
+)
+def get_manager_venue_courts(
+    venue_id: int,
+    db: DbSession,
+    manager: CurrentManager,
+) -> list[CourtRead]:
+    """List all courts (active and inactive) for a venue owned by the manager."""
+    courts = list_manager_venue_courts(db, venue_id, manager)
+    return [CourtRead.model_validate(c) for c in courts]
+
+
+@router.get(
+    "/courts/{court_id}/pricing",
+    response_model=list[PricingRead],
+    status_code=status.HTTP_200_OK,
+)
+def get_court_pricing(
+    court_id: int,
+    db: DbSession,
+    manager: CurrentManager,
+) -> list[PricingRead]:
+    """Return weekday/weekend pricing rows for a court owned by the manager."""
+    rows = get_manager_court_pricing(db, court_id, manager)
+    return [PricingRead(day_type=r.day_type, hourly_rate=int(r.hourly_rate)) for r in rows]
+
+
+@router.get(
+    "/courts/{court_id}/operating-hours",
+    response_model=list[OperatingHourRead],
+    status_code=status.HTTP_200_OK,
+)
+def get_court_operating_hours(
+    court_id: int,
+    db: DbSession,
+    manager: CurrentManager,
+) -> list[OperatingHourRead]:
+    """Return weekly operating-hours entries for a court owned by the manager."""
+    rows = get_manager_court_operating_hours(db, court_id, manager)
+    return [OperatingHourRead.model_validate(r) for r in rows]
+
+
+@router.delete(
+    "/courts/{court_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def remove_manager_court(
+    court_id: int,
+    db: DbSession,
+    manager: CurrentManager,
+) -> None:
+    """Delete an owned court without booking history (409 if bookings exist)."""
+    delete_manager_court(db, court_id, manager)
 
 
 @router.patch(

@@ -3,7 +3,7 @@
 from decimal import Decimal
 
 from fastapi import status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.core.errors import AppError
@@ -20,6 +20,7 @@ from app.schemas.venue import (
     PricingItemRequest,
     VenueUpdateRequest,
 )
+from app.services.ownership import get_owned_court, get_owned_venue
 
 REQUIRED_DAY_TYPES = {DayType.WEEKDAY.value, DayType.WEEKEND.value}
 REQUIRED_DAYS_OF_WEEK = set(range(7))
@@ -61,6 +62,107 @@ def _lock_owned_court_or_404(db: Session, court_id: int, manager: User) -> Court
             detail="Lapangan tidak ditemukan.",
         )
     return court
+
+
+def list_manager_venues(db: Session, manager: User) -> list[Venue]:
+    """List all venues owned by the authenticated manager (active and inactive)."""
+    return list(
+        db.execute(
+            select(Venue).where(Venue.manager_id == manager.id).order_by(Venue.id.asc())
+        )
+        .scalars()
+        .all()
+    )
+
+
+def list_manager_venue_courts(db: Session, venue_id: int, manager: User) -> list[Court]:
+    """List all courts on a venue owned by `manager` (404 missing, 403 cross-owner)."""
+    get_owned_venue(db, venue_id, manager)
+    return list(
+        db.execute(select(Court).where(Court.venue_id == venue_id).order_by(Court.id.asc()))
+        .scalars()
+        .all()
+    )
+
+
+def get_manager_court_pricing(
+    db: Session, court_id: int, manager: User
+) -> list[CourtPricing]:
+    """Return pricing entries for a court owned by `manager` (404 missing, 403 cross-owner)."""
+    get_owned_court(db, court_id, manager)
+    return list(
+        db.execute(
+            select(CourtPricing)
+            .where(CourtPricing.court_id == court_id)
+            .order_by(CourtPricing.day_type.asc())
+        )
+        .scalars()
+        .all()
+    )
+
+
+def get_manager_court_operating_hours(
+    db: Session, court_id: int, manager: User
+) -> list[CourtOperatingHours]:
+    """Return weekly operating hours for a court owned by `manager` (404 / 403)."""
+    get_owned_court(db, court_id, manager)
+    return list(
+        db.execute(
+            select(CourtOperatingHours)
+            .where(CourtOperatingHours.court_id == court_id)
+            .order_by(CourtOperatingHours.day_of_week.asc())
+        )
+        .scalars()
+        .all()
+    )
+
+
+def delete_manager_court(db: Session, court_id: int, manager: User) -> None:
+    """Delete an owned court without booking history, along with its pricing & schedule.
+
+    Enforces D-014 (`404` missing, `403` cross-owner) and rejects deletion with `409`
+    if any booking record references the court.
+    """
+    court = (
+        db.execute(
+            select(Court)
+            .options(joinedload(Court.venue))
+            .where(Court.id == court_id)
+            .with_for_update(of=Court)
+            .execution_options(populate_existing=True)
+        )
+        .unique()
+        .scalar_one_or_none()
+    )
+    if court is None:
+        raise AppError(
+            status_code=status.HTTP_404_NOT_FOUND,
+            code="COURT_NOT_FOUND",
+            detail="Lapangan tidak ditemukan.",
+        )
+    if court.venue.manager_id != manager.id:
+        raise AppError(
+            status_code=status.HTTP_403_FORBIDDEN,
+            code="FORBIDDEN_COURT_ACCESS",
+            detail="Anda tidak memiliki akses ke lapangan ini.",
+        )
+
+    has_booking = (
+        db.execute(select(Booking.id).where(Booking.court_id == court.id).limit(1))
+        .scalar_one_or_none()
+        is not None
+    )
+    if has_booking:
+        raise AppError(
+            status_code=status.HTTP_409_CONFLICT,
+            code="COURT_HAS_BOOKINGS",
+            detail="Lapangan tidak dapat dihapus karena sudah memiliki riwayat booking. Nonaktifkan saja.",
+        )
+
+    db.execute(delete(CourtPricing).where(CourtPricing.court_id == court.id))
+    db.execute(delete(CourtOperatingHours).where(CourtOperatingHours.court_id == court.id))
+    db.delete(court)
+    db.commit()
 
 
 def update_manager_venue(
